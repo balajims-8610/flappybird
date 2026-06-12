@@ -1,0 +1,96 @@
+version: "3.9"
+
+services:
+
+  postgres:
+
+    image: postgres:16
+
+    container_name: flappy-postgres
+
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: flappy_db
+      POSTGRES_USER: flappy
+      POSTGRES_PASSWORD: flappy123
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+    ports:
+      - "5432:5432"
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flappy -d flappy_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+    networks:
+      - flappy-network
+
+
+
+  flask:
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: flappy-app
+
+    restart: unless-stopped
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    env_file:
+      - .env
+
+    environment:
+      DATABASE_URL: postgresql://flappy:flappy123@postgres:5432/flappy_db
+      FLASK_ENV: production
+
+    expose:
+      - "5000"
+
+    networks:
+      - flappy-network
+
+
+
+  nginx:
+
+    image: nginx:latest
+
+    container_name: flappy-nginx
+
+    restart: unless-stopped
+
+    depends_on:
+      - flask
+
+    ports:
+      - "80:80"
+
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+
+    networks:
+      - flappy-network
+
+
+
+volumes:
+
+  postgres_data:
+
+
+
+networks:
+
+  flappy-network:
+    driver: bridge

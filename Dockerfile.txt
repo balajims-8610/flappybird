@@ -1,0 +1,74 @@
+# ==================================================
+# Base Image
+# ==================================================
+
+FROM python:3.12-slim
+
+
+# ==================================================
+# Environment Variables
+# ==================================================
+
+ENV PYTHONDONTWRITEBYTECODE=1
+
+ENV PYTHONUNBUFFERED=1
+
+
+# ==================================================
+# Working Directory
+# ==================================================
+
+WORKDIR /app
+
+
+# ==================================================
+# System Dependencies
+# ==================================================
+
+RUN apt-get update && apt-get install -y \
+    gcc \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+
+# ==================================================
+# Install Python Dependencies
+# ==================================================
+
+COPY requirements.txt .
+
+RUN pip install --upgrade pip
+
+RUN pip install --no-cache-dir -r requirements.txt
+
+
+# ==================================================
+# Copy Application Files
+# ==================================================
+
+COPY . .
+
+
+# ==================================================
+# Create Non-Root User
+# ==================================================
+
+RUN useradd -m appuser
+
+RUN chown -R appuser:appuser /app
+
+USER appuser
+
+
+# ==================================================
+# Expose Application Port
+# ==================================================
+
+EXPOSE 5000
+
+
+# ==================================================
+# Start Application
+# ==================================================
+
+CMD ["gunicorn", "-c", "gunicorn.conf.py", "app:app"]
